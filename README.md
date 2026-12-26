@@ -1,60 +1,75 @@
-# Phase Portrait Grapher 相图绘制器
+# Phase Portrait Grapher
 
-An interactive phase portrait plotter for planar autonomous systems, x′ = f(x, y), y′ = g(x, y).
-It runs entirely in the browser, with no dependencies and no build step.
+**English** | [简体中文](README.zh-CN.md)
 
-用于平面自治系统的交互式相图绘制网页。纯前端，零依赖，不需要构建。界面支持中文和英文。
+An interactive phase portrait plotter for planar dynamical systems. It runs entirely in the browser, with no dependencies and no build step.
 
-![Screenshot](docs/screenshot.png)
+![A Hamiltonian double well with its level curves, trajectories and separatrices](docs/screenshot-en.png)
 
-## 使用 / Usage
+## What it does
 
-直接双击 `index.html` 即可运行。/ Open `index.html` in a browser.
+- **General systems:** type x′ = f(x, y) and y′ = g(x, y), linear or nonlinear.
+- **Hamiltonian systems:** type H(x, y). The app derives x′ = ∂H/∂y and y′ = −∂H/∂x symbolically and draws the level curves of H, which trajectories follow.
+- **Gradient systems:** type V(x, y). The app derives x′ = −∂V/∂x and y′ = −∂V/∂y and draws the level curves of V, which trajectories cross at right angles when both axes have the same scale.
+- **Equilibria:** finds them, then shows the Jacobian, the eigenvalues and the type of each one.
+- **Structure check:** tells you when a system you typed is Hamiltonian (zero divergence) or gradient (zero curl).
+- **Also:** direction field, nullclines, separatrices of saddles, parameter sliders, PNG export and share links.
+- **23 examples:** linear, nonlinear, bifurcations, Hamiltonian and gradient.
+- **Six languages:** English, 简体中文, 繁體中文, Français, Español and 日本語.
 
-| 操作 | Action |
+## Usage
+
+Open `index.html` in a browser.
+
+| Action | Result |
 |---|---|
-| 单击画布：画出过该点的轨线（正向和反向） | Click: draw the trajectory through a point, forward and backward |
-| 拖动、滚轮或双指：平移、缩放 | Drag, scroll or pinch: pan and zoom |
-| 表达式里的新名字自动变成参数滑块 | Any new name in an expression becomes a parameter slider |
-| 导出 PNG，复制分享链接 | Export a PNG, or copy a link that restores the whole plot |
+| Click the plot | Draw the trajectory through that point, forward and backward in time |
+| Drag, scroll or pinch | Pan and zoom |
+| Use a new name in an expression | Get a slider for that parameter |
+| Switch a Hamiltonian or gradient system to "General system" | Edit the derived equations directly |
 
-平衡点符号：实心为稳定，空心为不稳定，半实心为线性化无法判定（包括中心）。
-Equilibria: filled is stable, open is unstable, half-filled means linearization cannot decide (centers included).
+Filled points are stable and open points are unstable. Half-filled points are centers, or degenerate points that linearization cannot decide.
 
-### 表达式语法 / Expression syntax
+### Expression syntax
 
-- `+ - * / ^` 和括号，支持省略乘号：`2x`、`x(1-x)`、`mu(1-x^2)y`
-- `sin cos tan asin acos atan sinh cosh tanh exp ln log sqrt abs sign`，其中 `log` 是自然对数 / `log` is the natural logarithm
-- 常数 `pi` 和 `e` / constants `pi` and `e`
-- `1/2x` 按 `(1/2)*x` 计算 / `1/2x` means `(1/2)*x`
+- `+ - * / ^` and parentheses. The multiplication sign is optional: `2x`, `x(1-x)`, `mu(1-x^2)y`.
+- `sin cos tan asin acos atan sinh cosh tanh exp ln log sqrt abs sign`. `log` is the natural logarithm.
+- Constants `pi` and `e`.
+- `1/2x` means `(1/2)*x`.
 
-## 部署 / Deploy
+## Language
 
-在 GitHub 仓库的 Settings → Pages 中选择 "Deploy from a branch"，分支选 `main`，目录选 `/ (root)`。
+The app follows the browser language and remembers your choice. Add `?lang=` to the address to link to one language: `en`, `zh-Hans`, `zh-Hant`, `fr`, `es` or `ja`.
 
-## 结构 / Structure
+To add a language, copy the `en` block in `src/i18n.js` and translate the values. The tests check that no key is missing. Corrections from native speakers are welcome.
 
-| 文件 | 内容 |
+## Deploy
+
+In the repository, open Settings → Pages, choose "Deploy from a branch", then select `main` and `/ (root)`.
+
+## Structure
+
+| File | Contents |
 |---|---|
-| `src/core.js` | 解析器、积分器、平衡点、零倾线；不依赖 DOM / parser and numerics, no DOM |
-| `src/app.js` | 界面、绘图、交互 / UI, drawing, interaction |
-| `test/core.test.js` | 数值核心的测试 / tests for the numerical core |
+| `src/core.js` | Parser, symbolic derivatives and numerical methods, with no DOM access |
+| `src/i18n.js` | Interface text in every language |
+| `src/app.js` | Interface, drawing and interaction |
+| `test/` | Tests. Run them with `node --test` (Node 22 or later) |
 
-运行测试（需要 Node 22 或更新版本）/ Run the tests (Node 22 or later): `node --test`
+## Methods
 
-## 算法 / Methods
+- Trajectories: Dormand–Prince 5(4) with adaptive steps
+- Equilibria: Newton's method from a grid of starting points, classified by the eigenvalues of the Jacobian
+- Separatrices: integration from each saddle along its eigenvectors
+- Nullclines and level curves: marching squares
 
-- 轨线：Dormand–Prince 5(4) 自适应步长 / adaptive Dormand–Prince 5(4)
-- 平衡点：网格初值的 Newton 迭代，用 Jacobian 特征值分类 / Newton's method from a grid of seeds, classified by the Jacobian
-- 分界线：从鞍点沿特征向量方向积分 / integration from each saddle along its eigenvectors
-- 零倾线：marching squares
+## Limitations
 
-## 局限 / Limitations
-
-- 平衡点是数值搜索的结果，可能漏掉靠得很近的点。/ The equilibrium search is numerical and can miss closely spaced points.
-- 函数只触到零而不变号时（如 `x^2`），零倾线画不出来。/ Nullclines where the function touches zero without changing sign, such as `x^2`, are not drawn.
-- 积分器是显式的，刚性很强的系统可能提前停止。/ The integrator is explicit, so trajectories of very stiff systems may stop early.
+- The equilibrium search is numerical and can miss points that lie very close together.
+- The structure check evaluates exact derivatives at 60 sample points. It is strong evidence, not a proof.
+- Nullclines where a function touches zero without changing sign, such as `x^2`, are not drawn.
+- The integrator is explicit and does not preserve H exactly. Trajectories of very stiff systems may stop early.
 
 ## License
 
-MIT
+[MIT](LICENSE)

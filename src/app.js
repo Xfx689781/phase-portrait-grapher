@@ -4,55 +4,67 @@
   const C = window.PhaseCore;
   const $ = (id) => document.getElementById(id);
 
-  const TEXT = {
-    zh: {
-      other: 'English', title: '相图绘制器', preset: '示例系统', custom: '选择示例系统', params: '参数', layers: '显示',
-      field: '方向场', nullclines: '零倾线 x′=0 / y′=0', separatrices: '鞍点的分界线', equilibria: '平衡点',
-      eqTitle: '当前范围内的平衡点', eqNone: '这个范围内没有找到平衡点。', eqLine: '平衡点不是孤立的，可能连成一条曲线，因此不逐个列出。',
-      trajectories: '轨线', add: '添加轨线', undo: '撤销', clear: '清空', ix: '初值 x', iy: '初值 y',
-      range: '坐标范围', xmin: 'x 最小值', xmax: 'x 最大值', ymin: 'y 最小值', ymax: 'y 最大值', square: '两轴等比例',
-      rangeErr: '最小值必须小于最大值。', png: '导出 PNG', link: '复制分享链接', copied: '链接已复制。', copyFail: '无法访问剪贴板，请直接复制地址栏里的链接。',
-      hint: '单击画轨线，拖动平移，滚轮或双指缩放', plotLabel: '相图。可在侧栏输入初值来添加轨线。',
-      stable: '稳定', unstable: '不稳定', saddle: '鞍点', node: '结点', spiral: '焦点', center: '中心（仅线性化）', degenerate: '退化，线性化无法判定',
-      eig: '特征值', slider: '滑块',
-      err: { empty: '请输入表达式。', incomplete: '表达式没有写完。', paren: '括号不匹配。', funcParen: (d) => `${d} 后面要加括号，例如 ${d}(x)。`,
-        badChar: (d) => `不能识别字符“${d}”。`, unexpected: (d) => `“${d}”的位置不对。`, time: '只支持自治系统，表达式里不能有 t。' },
-      presets: { pendulum: '阻尼单摆', vdp: 'Van der Pol 振子', lv: '捕食者与猎物', comp: '两物种竞争', duffing: 'Duffing 双势阱', fhn: 'FitzHugh–Nagumo 神经元', hopf: 'Hopf 分岔', linear: '线性系统' },
-    },
-    en: {
-      other: '中文', title: 'Phase portrait grapher', preset: 'Example systems', custom: 'Choose an example', params: 'Parameters', layers: 'Show',
-      field: 'Direction field', nullclines: 'Nullclines x′=0 / y′=0', separatrices: 'Separatrices of saddles', equilibria: 'Equilibria',
-      eqTitle: 'Equilibria in view', eqNone: 'No equilibria found in this range.', eqLine: 'The equilibria are not isolated. They probably form a curve, so they are not listed.',
-      trajectories: 'Trajectories', add: 'Add trajectory', undo: 'Undo', clear: 'Clear', ix: 'Initial x', iy: 'Initial y',
-      range: 'Axis range', xmin: 'x minimum', xmax: 'x maximum', ymin: 'y minimum', ymax: 'y maximum', square: 'Equal axis scales',
-      rangeErr: 'The minimum must be less than the maximum.', png: 'Export PNG', link: 'Copy share link', copied: 'Link copied.', copyFail: 'The clipboard is blocked. Copy the link from the address bar.',
-      hint: 'Click to draw a trajectory, drag to pan, scroll or pinch to zoom', plotLabel: 'Phase portrait. Add trajectories by typing initial values in the side panel.',
-      stable: 'Stable', unstable: 'Unstable', saddle: 'Saddle', node: 'node', spiral: 'spiral', center: 'Center (linearization only)', degenerate: 'Degenerate, linearization is inconclusive',
-      eig: 'Eigenvalues', slider: 'slider',
-      err: { empty: 'Enter an expression.', incomplete: 'The expression is unfinished.', paren: 'The parentheses do not match.', funcParen: (d) => `Put parentheses after ${d}, as in ${d}(x).`,
-        badChar: (d) => `"${d}" is not recognized.`, unexpected: (d) => `"${d}" is out of place.`, time: 'Only autonomous systems are supported, so t cannot appear.' },
-      presets: { pendulum: 'Damped pendulum', vdp: 'Van der Pol oscillator', lv: 'Predator and prey', comp: 'Two competing species', duffing: 'Duffing double well', fhn: 'FitzHugh–Nagumo neuron', hopf: 'Hopf bifurcation', linear: 'Linear system' },
-    },
-  };
+  const TEXT = window.PhaseText;
 
-  // f, g, {param: [value, min, max]}, [x0, x1, y0, y1], seeds
+  // Name: a key of `presets` in i18n.js, or of its top level (stableSpiral, saddle, ...).
+  // Entry: mode, expressions, {param: [value, min, max]}, [x0, x1, y0, y1], seeds.
+  const G = 'general', HAM = 'hamiltonian', GRAD = 'gradient';
   const PRESETS = {
-    pendulum: ['y', '-b*y - sin(x)', { b: [0.3, 0, 2] }, [-8, 8, -4, 4], [[-7.5, 3], [-4, 3.5], [7.5, -3], [4, -3.5]]],
-    vdp: ['y', 'mu(1 - x^2)y - x', { mu: [1, 0, 5] }, [-4, 4, -4, 4], [[0.1, 0], [-3.5, 3.5], [3.5, -3.5]]],
-    lv: ['a*x - b*x*y', 'd*x*y - c*y', { a: [1, 0, 3], b: [0.5, 0, 2], c: [1, 0, 3], d: [0.3, 0, 2] }, [-0.5, 10, -0.5, 7], [[3, 1], [2, 1], [1, 1]]],
-    comp: ['x(3 - x - 2y)', 'y(2 - x - y)', {}, [-0.3, 4, -0.3, 3], [[0.1, 0.2], [0.3, 0.1], [3.5, 2.5], [2, 2.8]]],
-    duffing: ['y', 'x - x^3 - d*y', { d: [0.2, 0, 1] }, [-2.5, 2.5, -2, 2], [[2.2, 1.5], [-2.2, -1.5]]],
-    fhn: ['x - x^3/3 - y + I', 'eps(x + a - b*y)', { I: [0.5, 0, 2], eps: [0.08, 0.01, 1], a: [0.7, 0, 2], b: [0.8, 0, 2] }, [-3, 3, -1.5, 3], [[-1, -0.5], [2.5, 2.5]]],
-    hopf: ['mu*x - y - x(x^2 + y^2)', 'x + mu*y - y(x^2 + y^2)', { mu: [0.5, -1, 1] }, [-1.6, 1.6, -1.6, 1.6], [[0.05, 0], [1.4, 1.2], [-1.4, -1.2]]],
-    linear: ['a*x + b*y', 'c*x + d*y', { a: [-1, -5, 5], b: [2, -5, 5], c: [-2, -5, 5], d: [-1, -5, 5] }, [-4, 4, -4, 4], [[3.5, 3.5], [-3.5, -3.5]]],
+    linear: {
+      stableSpiral: [G, ['a*x + b*y', 'c*x + d*y'], { a: [-1, -5, 5], b: [2, -5, 5], c: [-2, -5, 5], d: [-1, -5, 5] }, [-4, 4, -4, 4], [[3.5, 3.5], [-3.5, -3.5]]],
+      stableNode: [G, ['a*x + b*y', 'c*x + d*y'], { a: [-1, -5, 5], b: [0, -5, 5], c: [0, -5, 5], d: [-3, -5, 5] }, [-4, 4, -4, 4], [[3, 3], [-3, 3], [3, -3], [-3, -3], [1, 3], [-1, -3]]],
+      saddle: [G, ['a*x + b*y', 'c*x + d*y'], { a: [1, -5, 5], b: [1, -5, 5], c: [1, -5, 5], d: [-1, -5, 5] }, [-4, 4, -4, 4], [[-1, 3], [1, -3], [1.5, 3], [-1.5, -3]]],
+    },
+    nonlinear: {
+      pendulum: [G, ['y', '-b*y - sin(x)'], { b: [0.3, 0, 2] }, [-8, 8, -4, 4], [[-7.5, 3], [-4, 3.5], [7.5, -3], [4, -3.5]]],
+      duffing: [G, ['y', 'x - x^3 - d*y'], { d: [0.2, 0, 1] }, [-2.5, 2.5, -2, 2], [[2.2, 1.5], [-2.2, -1.5]]],
+      vdp: [G, ['y', 'mu(1 - x^2)y - x'], { mu: [1, 0, 5] }, [-4, 4, -4, 4], [[0.1, 0], [-3.5, 3.5], [3.5, -3.5]]],
+      lv: [G, ['a*x - b*x*y', 'd*x*y - c*y'], { a: [1, 0, 3], b: [0.5, 0, 2], c: [1, 0, 3], d: [0.3, 0, 2] }, [-0.5, 10, -0.5, 7], [[3, 1], [2, 1], [1, 1]]],
+      rm: [G, ['x(1 - x/k) - x*y/(1 + x)', 'c*x*y/(1 + x) - m*y'], { k: [4, 0.5, 8], c: [1, 0, 2], m: [0.5, 0, 2] }, [-0.3, 5, -0.3, 3.5], [[4.5, 0.5], [1.2, 1.5]]],
+      comp: [G, ['x(3 - x - 2y)', 'y(2 - x - y)'], {}, [-0.3, 4, -0.3, 3], [[0.1, 0.2], [0.3, 0.1], [3.5, 2.5], [2, 2.8]]],
+      selkov: [G, ['-x + a*y + x^2*y', 'b - a*y - x^2*y'], { a: [0.08, 0, 0.2], b: [0.6, 0, 1.2] }, [0, 3, 0, 4], [[0.65, 1.2], [2.5, 3.5], [0.2, 0.3]]],
+      brusselator: [G, ['a - (b + 1)x + x^2*y', 'b*x - x^2*y'], { a: [1, 0.2, 3], b: [2.5, 0, 5] }, [0, 5, 0, 6], [[1.1, 2.5], [4, 0.5]]],
+      fhn: [G, ['x - x^3/3 - y + I', 'eps(x + a - b*y)'], { I: [0.5, 0, 2], eps: [0.08, 0.01, 1], a: [0.7, 0, 2], b: [0.8, 0, 2] }, [-3, 3, -1.5, 3], [[-1, -0.5], [2.5, 2.5]]],
+    },
+    bifurcation: {
+      saddleNode: [G, ['mu - x^2', '-y'], { mu: [1, -2, 2] }, [-3, 3, -2, 2], [[-0.7, 1.7], [-0.7, -1.7], [2.5, 1.7], [2.5, -1.7]]],
+      pitchfork: [G, ['mu*x - x^3', '-y'], { mu: [1, -2, 2] }, [-3, 3, -2, 2], [[0.3, 1.7], [-0.3, 1.7], [0.3, -1.7], [-0.3, -1.7]]],
+      hopf: [G, ['mu*x - y - x(x^2 + y^2)', 'x + mu*y - y(x^2 + y^2)'], { mu: [0.5, -1, 1] }, [-1.6, 1.6, -1.6, 1.6], [[0.05, 0], [1.4, 1.2], [-1.4, -1.2]]],
+    },
+    hamiltonian: {
+      freePendulum: [HAM, ['y^2/2 - w*cos(x)'], { w: [1, 0, 4] }, [-8, 8, -4, 4], [[1.5, 0], [0, 2.5], [0, -2.5]]],
+      doubleWell: [HAM, ['y^2/2 - a*x^2/2 + x^4/4'], { a: [1, -2, 3] }, [-2.2, 2.2, -1.6, 1.6], [[0.5, 0], [-0.5, 0], [1.7, 0]]],
+      fish: [HAM, ['y^2/2 + x^2/2 - x^3/3'], {}, [-1.5, 2.5, -1.8, 1.8], [[0.5, 0], [-0.9, 0]]],
+      kepler: [HAM, ['y^2/2 + L^2/(2x^2) - 1/x'], { L: [1, 0.5, 2] }, [0.2, 6, -1.4, 1.4], [[0.8, 0], [0.6, 0], [0.45, 0]]],
+    },
+    gradient: {
+      doubleWell: [GRAD, ['(x^2 - a)^2/4 + y^2/2'], { a: [1, -1, 3] }, [-2.5, 2.5, -2, 2], [[0.2, 1.7], [-0.2, 1.7], [0.2, -1.7], [-0.2, -1.7]]],
+      himmelblau: [GRAD, ['(x^2 + y - 11)^2 + (x + y^2 - 7)^2'], {}, [-6, 6, -6, 6], [[0, 0], [-1, 1], [1, -1.5], [-1.5, -2]]],
+      monkey: [GRAD, ['x^3/3 - x*y^2'], {}, [-2, 2, -2, 2], [[-0.5, 0.3], [-0.5, -0.3], [0.5, 1], [0.5, -1], [0.1, 0.7], [0.1, -0.7]]],
+      eggCrate: [GRAD, ['cos(x) + cos(y)'], {}, [-7, 7, -7, 7], [[1, 0.5], [-1, 0.5], [0.5, -1], [-0.5, -1]]],
+    },
   };
-  const LAYERS = ['field', 'nullclines', 'separatrices', 'equilibria'];
+  const LAYERS = ['field', 'levels', 'nullclines', 'separatrices', 'equilibria'];
 
   const state = {
-    f: '', g: '', params: {}, view: { x0: -4, x1: 4, y0: -4, y1: 4 }, seeds: [],
-    layers: { field: true, nullclines: false, separatrices: true, equilibria: true },
-    lang: /^zh/i.test(navigator.language) ? 'zh' : 'en',
+    mode: G, f: '', g: '', h: '', params: {}, view: { x0: -4, x1: 4, y0: -4, y1: 4 }, seeds: [],
+    layers: { field: true, levels: true, nullclines: false, separatrices: true, equilibria: true },
+    lang: pickLang(),
   };
+
+  /** ?lang= wins, then the last choice on this device, then the browser languages. */
+  function pickLang() {
+    let saved = null;
+    try { saved = localStorage.getItem('lang'); } catch { /* storage blocked */ }
+    for (const w of [new URLSearchParams(location.search).get('lang'), saved, ...navigator.languages]) {
+      if (!w) continue;
+      const l = w.toLowerCase();
+      if (/^zh/.test(l)) return /hant|tw|hk|mo/.test(l) ? 'zh-Hant' : 'zh-Hans';
+      if (Object.hasOwn(TEXT, l.split('-')[0])) return l.split('-')[0];
+    }
+    return 'en';
+  }
+
   const values = Object.create(null); // name -> number, read live by the compiled system
   let sys = null, geo = null, hover = null, ghost = null;
   const T = () => TEXT[state.lang];
@@ -67,34 +79,52 @@
 
   // -------------------------------------------------------- state changes
 
-  function errorText(e) {
-    const m = T().err[e.code];
-    return typeof m === 'function' ? m(e.detail) : m || e.message;
-  }
+  const fill = (text, d) => text.replaceAll('{d}', d);
+  const errorText = (e) => (T().err[e.code] ? fill(T().err[e.code], e.detail) : e.message);
+  const isPot = () => state.mode !== G;
 
-  /** Recompile both expressions. On an error the last good plot stays visible. */
+  /** Rebuild the system from the text. On an error the last good plot stays visible. */
   function rebuild() {
     const names = new Set();
     let ok = true;
-    for (const k of ['f', 'g']) {
+    for (const k of ['f', 'g', 'h']) {
       let msg = '';
-      try { C.compile(state[k]).params.forEach((p) => names.add(p)); } catch (e) {
-        if (!(e instanceof C.ParseError)) throw e;
-        msg = errorText(e); ok = false;
+      if ((k === 'h') === isPot()) {
+        try { C.compile(state[k]).params.forEach((p) => names.add(p)); } catch (e) {
+          if (!(e instanceof C.ParseError)) throw e;
+          msg = errorText(e); ok = false;
+        }
       }
       $(k + '-err').textContent = msg;
       $(k).setAttribute('aria-invalid', String(!!msg));
     }
+    $('general-box').hidden = isPot();
+    $('pot-box').hidden = !isPot();
+    $('levels-row').hidden = !isPot();
+    $('mode').value = state.mode;
+    $('h-name').textContent = $('levels-name').textContent = state.mode === GRAD ? 'V' : 'H';
     if (!ok) return;
     for (const n of Object.keys(state.params)) if (!names.has(n)) { delete state.params[n]; delete values[n]; }
     for (const n of names) {
       if (!Object.hasOwn(state.params, n)) state.params[n] = [1, -5, 5];
       values[n] = state.params[n][0];
     }
-    sys = C.makeSystem(state.f, state.g, values);
+    sys = C.buildSystem(state, values);
+    $('derived').textContent = isPot() ? `x′ = ${sys.text[0]}\ny′ = ${sys.text[1]}`.replaceAll('-', '−') : '';
     renderParams();
     changed();
   }
+
+  /** Switching to "general" keeps the plot: the derived equations become editable. */
+  function setMode(mode) {
+    if (mode === G && isPot() && sys) [state.f, state.g] = sys.text;
+    if (mode !== G && !state.h) state.h = mode === HAM ? 'y^2/2 - cos(x)' : '(x^2 - 1)^2/4 + y^2/2';
+    state.mode = mode;
+    syncInputs();
+    $('preset').value = '';
+    rebuild();
+  }
+  const syncInputs = () => { for (const k of ['f', 'g', 'h']) $(k).value = state[k]; };
 
   function renderParams() {
     const names = Object.keys(state.params).sort();
@@ -129,9 +159,12 @@
   function compute() {
     dirty = false;
     if (!sys) return;
-    const v = state.view, L = state.layers, eq = C.findEquilibria(sys, v);
+    const v = state.view, L = state.layers, eq = C.findEquilibria(sys, v), kind = C.structure(sys, v);
+    // With zero divergence a linear center is a true center: it is a strict extremum of H.
+    for (const e of eq.points) e.exact = e.type === 'center' && kind.hamiltonian;
     geo = {
-      eq,
+      eq, kind,
+      levels: L.levels && sys.pot ? C.levels(sys.pot, v, 16).map((c) => C.zeroContour((x, y) => sys.pot(x, y) - c, v, 90)) : [],
       ncx: L.nullclines ? C.zeroContour(sys.f, v) : [],
       ncy: L.nullclines ? C.zeroContour(sys.g, v) : [],
       sep: L.separatrices ? eq.points.flatMap((e) => C.separatrices(sys, e, v)) : [],
@@ -145,7 +178,9 @@
 
   function eqName(e) {
     const t = T();
-    if (e.type === 'node' || e.type === 'spiral') return t[e.stability] + (state.lang === 'en' ? ' ' : '') + t[e.type];
+    if (e.type === 'node') return e.stability === 'stable' ? t.stableNode : t.unstableNode;
+    if (e.type === 'spiral') return e.stability === 'stable' ? t.stableSpiral : t.unstableSpiral;
+    if (e.type === 'center') return e.exact ? t.center : t.centerLinear;
     return t[e.type];
   }
   function eigText(e) {
@@ -154,14 +189,17 @@
     return `${fmt(a.re, 3)}, ${fmt(b.re, 3)}`;
   }
   function renderEquilibria() {
-    const { points, continuum } = geo.eq;
+    const { points, continuum } = geo.eq, { hamiltonian: ham, gradient: grad } = geo.kind;
+    $('kind').textContent = [ham && state.mode !== HAM && T().isHam, grad && state.mode !== GRAD && T().isGrad].filter(Boolean).join(' ');
     $('eq-note').textContent = continuum ? T().eqLine : points.length ? '' : T().eqNone;
     $('eq-list').replaceChildren(...points.map((e) => {
-      const li = document.createElement('li'), dot = document.createElement('i'), txt = document.createElement('span'), sm = document.createElement('small');
+      const li = document.createElement('li'), dot = document.createElement('i'), txt = document.createElement('span'), sm = document.createElement('small'), jac = document.createElement('small');
       dot.className = e.stability;
       txt.textContent = `(${fmt(e.x)}, ${fmt(e.y)}) ${eqName(e)}`;
       sm.textContent = `${T().eig} ${eigText(e)}`;
-      li.append(dot, txt, sm);
+      const J = e.J.map((q) => fmt(q, 3));
+      jac.textContent = `${T().jacobian} [${J[0]}, ${J[1]}; ${J[2]}, ${J[3]}]`;
+      li.append(dot, txt, jac, sm);
       return li;
     }));
   }
@@ -294,6 +332,10 @@
     const labels = drawAxes(css('--ink-2'), css('--grid'), css('--axis'), surface);
     if (sys && geo) {
       if (L.field) drawField(css('--field'));
+      ctx.strokeStyle = css('--level'); ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (const q of geo.levels) for (let i = 0; i < q.length; i += 4) { ctx.moveTo(sx(q[i]), sy(q[i + 1])); ctx.lineTo(sx(q[i + 2]), sy(q[i + 3])); }
+      ctx.stroke();
       ctx.lineCap = 'butt';
       drawNullcline(geo.ncx, css('--ncx'), [9, 5], 2);
       drawNullcline(geo.ncy, css('--ncy'), [2.5, 3.5], 2.5);
@@ -378,7 +420,8 @@
 
   // ------------------------------------------------------------ controls
 
-  for (const k of ['f', 'g']) $(k).addEventListener('input', () => { state[k] = $(k).value; $('preset').value = ''; rebuild(); });
+  for (const k of ['f', 'g', 'h']) $(k).addEventListener('input', () => { state[k] = $(k).value; $('preset').value = ''; rebuild(); });
+  $('mode').addEventListener('change', (e) => setMode(e.target.value));
   $('preset').addEventListener('change', (e) => { if (e.target.value) loadPreset(e.target.value); });
   document.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('change', () => { state.layers[b.dataset.layer] = b.checked; changed(); }));
   $('add').addEventListener('submit', (e) => { e.preventDefault(); addSeed($('ix').valueAsNumber, $('iy').valueAsNumber); });
@@ -389,13 +432,14 @@
     if (!(v.x0 < v.x1 && v.y0 < v.y1)) { $('range-err').textContent = T().rangeErr; return; }
     state.view = v; changed();
   });
-  $('square').addEventListener('click', () => {
+  $('square').addEventListener('click', square);
+  function square() {
     // Grow the tighter axis so that nothing now visible is lost.
     const v = state.view, ux = (v.x1 - v.x0) / W, uy = (v.y1 - v.y0) / H, u = Math.max(ux, uy);
     const cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2;
     state.view = { x0: cx - u * W / 2, x1: cx + u * W / 2, y0: cy - u * H / 2, y1: cy + u * H / 2 };
     changed();
-  });
+  }
   $('png').addEventListener('click', () => {
     ghost = null; if (dirty) compute(); draw();
     canvas.toBlob((b) => {
@@ -409,18 +453,29 @@
     try { await navigator.clipboard.writeText(location.href); $('status').textContent = T().copied; }
     catch { $('status').textContent = T().copyFail; }
   });
-  $('lang').addEventListener('click', () => { state.lang = state.lang === 'zh' ? 'en' : 'zh'; applyLang(); rebuild(); });
+  $('lang').addEventListener('change', (e) => {
+    state.lang = e.target.value;
+    try { localStorage.setItem('lang', state.lang); } catch { /* storage blocked */ }
+    applyLang(); rebuild();
+  });
 
   function applyLang() {
     const t = T();
-    document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+    document.documentElement.lang = state.lang;
     document.title = t.title;
     document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = t[n.dataset.i18n]; });
     document.querySelectorAll('[data-i18n-label]').forEach((n) => n.setAttribute('aria-label', t[n.dataset.i18nLabel]));
-    $('lang').textContent = t.other; $('lang').lang = state.lang === 'zh' ? 'en' : 'zh-CN';
     $('status').textContent = '';
+    $('lang').replaceChildren(...Object.entries(TEXT).map(([k, x]) => { const o = new Option(x.name, k); o.lang = k; return o; }));
+    $('lang').value = state.lang;
+    $('mode').replaceChildren(...[G, HAM, GRAD].map((k) => new Option(t.modes[k], k)));
     const cur = $('preset').value;
-    $('preset').replaceChildren(new Option(t.custom, ''), ...Object.keys(PRESETS).map((k) => new Option(t.presets[k], k)));
+    $('preset').replaceChildren(new Option(t.custom, ''), ...Object.entries(PRESETS).map(([g, items]) => {
+      const group = document.createElement('optgroup');
+      group.label = t.groups[g];
+      group.append(...Object.keys(items).map((k) => new Option(t.presets[k] || t[k], g + '.' + k)));
+      return group;
+    }));
     $('preset').value = cur;
   }
 
@@ -428,7 +483,7 @@
 
   function save() {
     const v = state.view, r = (n) => +n.toPrecision(7);
-    const data = { f: state.f, g: state.g, p: state.params, v: [v.x0, v.x1, v.y0, v.y1].map(r), s: state.seeds, l: LAYERS.filter((k) => state.layers[k]) };
+    const data = { ...(isPot() ? { m: state.mode, h: state.h } : { f: state.f, g: state.g }), p: state.params, v: [v.x0, v.x1, v.y0, v.y1].map(r), s: state.seeds, l: LAYERS.filter((k) => state.layers[k]) };
     try { history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(data))); } catch { /* sandboxed page */ }
   }
 
@@ -437,22 +492,30 @@
     let d;
     try { d = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { return false; }
     const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
-    if (!d || typeof d.f !== 'string' || typeof d.g !== 'string' || !nums(d.v, 4) || !(d.v[0] < d.v[1] && d.v[2] < d.v[3])) return false;
+    if (!d) return false;
+    const mode = [HAM, GRAD].includes(d.m) ? d.m : G, src = mode === G ? [d.f, d.g] : [d.h];
+    if (!src.every((q) => typeof q === 'string') || !nums(d.v, 4) || !(d.v[0] < d.v[1] && d.v[2] < d.v[3])) return false;
     state.params = {};
     for (const [k, p] of Object.entries(d.p || {})) if (nums(p, 3) && p[1] < p[2]) state.params[k] = p;
-    apply(d.f.slice(0, 500), d.g.slice(0, 500), state.params, d.v, (Array.isArray(d.s) ? d.s : []).filter((s) => nums(s, 2)).slice(0, 100));
+    apply(mode, src.map((q) => q.slice(0, 500)), state.params, d.v, (Array.isArray(d.s) ? d.s : []).filter((s) => nums(s, 2)).slice(0, 100));
     if (Array.isArray(d.l)) for (const k of LAYERS) state.layers[k] = d.l.includes(k);
     syncLayers();
     return true;
   }
   const syncLayers = () => document.querySelectorAll('[data-layer]').forEach((b) => { b.checked = state.layers[b.dataset.layer]; });
 
-  function apply(f, g, params, v, seeds) {
-    Object.assign(state, { f, g, params: structuredClone(params), view: { x0: v[0], x1: v[1], y0: v[2], y1: v[3] }, seeds: structuredClone(seeds) });
-    $('f').value = f; $('g').value = g;
+  function apply(mode, src, params, v, seeds) {
+    if (mode === G) [state.f, state.g] = src; else [state.h] = src;
+    Object.assign(state, { mode, params: structuredClone(params), view: { x0: v[0], x1: v[1], y0: v[2], y1: v[3] }, seeds: structuredClone(seeds) });
+    syncInputs();
     rebuild();
   }
-  function loadPreset(k) { apply(...PRESETS[k]); $('preset').value = k; }
+  function loadPreset(id) {
+    const [g, k] = id.split('.');
+    apply(...PRESETS[g][k]);
+    if (g === GRAD) square(); // so that flow and level curves visibly meet at right angles
+    $('preset').value = id;
+  }
 
   // --------------------------------------------------------------- start
 
@@ -468,5 +531,5 @@
 
   applyLang();
   syncLayers();
-  if (!load()) loadPreset('pendulum');
+  if (!load()) loadPreset('nonlinear.pendulum');
 })();

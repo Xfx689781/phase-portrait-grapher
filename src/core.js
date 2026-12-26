@@ -48,46 +48,106 @@
     return out;
   }
 
-  /**
-   * Compile an expression in x, y and free parameters.
-   * Returns { f(x, y, p), params: string[] }. Never uses eval.
-   */
-  function compile(src) {
+  // Expression trees. The constructors fold constants so that derivatives stay readable.
+  const num = (v) => ({ k: 'num', v });
+  const X = { k: 'x' }, Y = { k: 'y' };
+  const isNum = (n, v) => n.k === 'num' && (v === undefined || n.v === v);
+
+  function add(a, b) {
+    if (isNum(a) && isNum(b)) return num(a.v + b.v);
+    if (isNum(a, 0)) return b;
+    if (isNum(b, 0)) return a;
+    if (b.k === 'neg') return sub(a, b.a);
+    if (isNum(b) && b.v < 0) return sub(a, num(-b.v));
+    if (a.k === 'neg') return sub(b, a.a);
+    if (b.k === '*' && isNum(b.a) && b.a.v < 0) return sub(a, neg(b));
+    return { k: '+', a, b };
+  }
+  function sub(a, b) {
+    if (isNum(a) && isNum(b)) return num(a.v - b.v);
+    if (isNum(b, 0)) return a;
+    if (isNum(a, 0)) return neg(b);
+    if (b.k === 'neg') return add(a, b.a);
+    if (isNum(b) && b.v < 0) return add(a, num(-b.v));
+    if (b.k === '*' && isNum(b.a) && b.a.v < 0) return add(a, neg(b));
+    return { k: '-', a, b };
+  }
+  function neg(a) {
+    if (isNum(a)) return num(0 - a.v);
+    if (a.k === 'neg') return a.a;
+    if (a.k === '-') return sub(a.b, a.a);
+    if (a.k === '+') return sub(neg(a.a), a.b);
+    if (a.k === '*' && isNum(a.a)) return mul(num(-a.a.v), a.b);
+    return { k: 'neg', a };
+  }
+  function mul(a, b) {
+    if (isNum(a) && isNum(b)) return num(a.v * b.v);
+    if (isNum(a, 0) || isNum(b, 0)) return num(0);
+    if (isNum(a, 1)) return b;
+    if (isNum(b, 1)) return a;
+    if (isNum(a, -1)) return neg(b);
+    if (isNum(b)) return mul(b, a); // numbers lead
+    if (a.k === 'neg') return neg(mul(a.a, b));
+    if (b.k === 'neg') return neg(mul(a, b.a));
+    if (b.k === '*' && isNum(b.a)) return mul(isNum(a) ? num(a.v * b.a.v) : b.a, isNum(a) ? b.b : mul(a, b.b));
+    if (a.k === '*' && isNum(a.a)) return mul(a.a, mul(a.b, b));
+    if (isNum(b.k === '/' ? b.a : X, 1)) return div(a, b.b);
+    return { k: '*', a, b };
+  }
+  function div(a, b) {
+    if (isNum(b, 1)) return a;
+    if (isNum(a, 0) && !isNum(b, 0)) return num(0);
+    if (a.k === 'neg') return neg(div(a.a, b));
+    if (isNum(a) && a.v < 0) return neg(div(num(-a.v), b));
+    if (a.k === '*' && isNum(a.a) && a.a.v < 0) return neg(div(neg(a), b));
+    if (isNum(b) && b.v !== 0) {
+      if (isNum(a) && Number.isInteger(a.v / b.v)) return num(a.v / b.v);
+      if (a.k === '*' && isNum(a.a) && Number.isInteger(a.a.v / b.v)) return mul(num(a.a.v / b.v), a.b);
+    }
+    return { k: '/', a, b };
+  }
+  function pow(a, b) {
+    if (isNum(b, 1)) return a;
+    if (isNum(b, 0)) return num(1);
+    if (isNum(a) && isNum(b)) return num(Math.pow(a.v, b.v));
+    return { k: '^', a, b };
+  }
+  const fn = (name, a) => ({ k: 'fn', name, a });
+
+  /** Parse text into an expression tree. Never uses eval. */
+  function parse(src) {
     const toks = tokenize(src);
     if (!toks.length) throw new ParseError('empty');
-    const params = new Set();
     let i = 0;
     const peek = () => (i < toks.length ? toks[i].t : null);
 
     function expr() {
       let a = term();
       while (peek() === '+' || peek() === '-') {
-        const op = toks[i++].t, l = a, r = term();
-        a = op === '+' ? (x, y, p) => l(x, y, p) + r(x, y, p) : (x, y, p) => l(x, y, p) - r(x, y, p);
+        const k = toks[i++].t;
+        a = { k, a, b: term() };
       }
       return a;
     }
     function term() {
       let a = unary();
       for (;;) {
-        const t = peek(), l = a;
-        if (t === '*') { i++; const r = unary(); a = (x, y, p) => l(x, y, p) * r(x, y, p); }
-        else if (t === '/') { i++; const r = unary(); a = (x, y, p) => l(x, y, p) / r(x, y, p); }
-        else if (t === 'num' || t === 'id' || t === '(') { const r = power(); a = (x, y, p) => l(x, y, p) * r(x, y, p); }
+        const t = peek();
+        if (t === '*' || t === '/') { i++; a = { k: t, a, b: unary() }; }
+        else if (t === 'num' || t === 'id' || t === '(') a = { k: '*', a, b: power() };
         else return a;
       }
     }
     function unary() {
-      if (peek() === '-') { i++; const a = unary(); return (x, y, p) => -a(x, y, p); }
+      if (peek() === '-') { i++; return { k: 'neg', a: unary() }; }
       if (peek() === '+') { i++; return unary(); }
       return power();
     }
     function power() {
-      const b = primary();
-      if (peek() !== '^') return b;
+      const a = primary();
+      if (peek() !== '^') return a;
       i++;
-      const n = unary(); // right associative; allows 2^-x
-      return (x, y, p) => Math.pow(b(x, y, p), n(x, y, p));
+      return { k: '^', a, b: unary() }; // right associative; allows 2^-x
     }
     function group() {
       i++; // "("
@@ -100,34 +160,159 @@
       const tok = toks[i];
       if (!tok) throw new ParseError('incomplete');
       if (tok.t === '(') return group();
-      if (tok.t === 'num') { i++; const v = tok.v; return () => v; }
+      if (tok.t === 'num') { i++; return num(tok.v); }
       if (tok.t === 'id') {
         i++;
         const name = tok.v;
         if (FUNCS.has(name)) {
           if (peek() !== '(') throw new ParseError('funcParen', name);
-          const fn = FUNCS.get(name), a = group();
-          return (x, y, p) => fn(a(x, y, p));
+          return fn(name, group());
         }
-        if (name === 'x') return (x) => x;
-        if (name === 'y') return (x, y) => y;
+        if (name === 'x') return X;
+        if (name === 'y') return Y;
         if (name === 't') throw new ParseError('time');
-        if (CONSTS.has(name)) { const v = CONSTS.get(name); return () => v; }
-        params.add(name);
-        return (x, y, p) => p[name];
+        return CONSTS.has(name) ? { k: 'const', name } : { k: 'param', name };
       }
       throw new ParseError('unexpected', tok.v);
     }
 
-    const f = expr();
+    const tree = expr();
     if (i < toks.length) throw new ParseError(toks[i].t === ')' ? 'paren' : 'unexpected', String(toks[i].v));
-    return { f, params: [...params] };
+    return tree;
   }
 
-  /** Build a planar system. `params` is read live, so slider changes need no recompile. */
-  function makeSystem(srcF, srcG, params) {
-    const F = compile(srcF).f, G = compile(srcG).f;
-    return { f: (x, y) => F(x, y, params), g: (x, y) => G(x, y, params) };
+  /** Turn a tree into a fast closure (x, y, params) => number. */
+  function toFunction(n) {
+    if (n.k === 'num') { const v = n.v; return () => v; }
+    if (n.k === 'const') { const v = CONSTS.get(n.name); return () => v; }
+    if (n.k === 'x') return (x) => x;
+    if (n.k === 'y') return (x, y) => y;
+    if (n.k === 'param') { const s = n.name; return (x, y, p) => p[s]; }
+    const a = toFunction(n.a);
+    if (n.k === 'neg') return (x, y, p) => -a(x, y, p);
+    if (n.k === 'fn') { const f = FUNCS.get(n.name); return (x, y, p) => f(a(x, y, p)); }
+    const b = toFunction(n.b);
+    switch (n.k) {
+      case '+': return (x, y, p) => a(x, y, p) + b(x, y, p);
+      case '-': return (x, y, p) => a(x, y, p) - b(x, y, p);
+      case '*': return (x, y, p) => a(x, y, p) * b(x, y, p);
+      case '/': return (x, y, p) => a(x, y, p) / b(x, y, p);
+      default: return (x, y, p) => Math.pow(a(x, y, p), b(x, y, p));
+    }
+  }
+
+  function paramsOf(n, out = new Set()) {
+    if (n.k === 'param') out.add(n.name);
+    if (n.a) paramsOf(n.a, out);
+    if (n.b) paramsOf(n.b, out);
+    return [...out];
+  }
+
+  const uses = (n, v) => n.k === v || (!!n.a && uses(n.a, v)) || (!!n.b && uses(n.b, v));
+
+  /** Symbolic partial derivative with respect to v = 'x' or 'y'. */
+  function diff(n, v) {
+    if (!uses(n, v)) return num(0);
+    if (n.k === v) return num(1);
+    const a = n.a, b = n.b, da = diff(a, v);
+    const sq = (u) => pow(u, num(2));
+    switch (n.k) {
+      case 'neg': return neg(da);
+      case '+': return add(da, diff(b, v));
+      case '-': return sub(da, diff(b, v));
+      case '*': return add(mul(da, b), mul(a, diff(b, v)));
+      case '/':
+        if (!uses(b, v)) return div(da, b);
+        return div(sub(mul(da, b), mul(a, diff(b, v))), sq(b));
+      case '^':
+        if (!uses(b, v)) return mul(mul(b, pow(a, isNum(b) ? num(b.v - 1) : sub(b, num(1)))), da);
+        if (!uses(a, v)) return mul(mul(n, fn('ln', a)), diff(b, v));
+        return mul(n, add(mul(diff(b, v), fn('ln', a)), div(mul(b, da), a)));
+    }
+    const over = (d) => div(da, d);
+    switch (n.name) {
+      case 'sin': return mul(fn('cos', a), da);
+      case 'cos': return neg(mul(fn('sin', a), da));
+      case 'tan': return over(sq(fn('cos', a)));
+      case 'asin': return over(fn('sqrt', sub(num(1), sq(a))));
+      case 'acos': return neg(over(fn('sqrt', sub(num(1), sq(a)))));
+      case 'atan': return over(add(num(1), sq(a)));
+      case 'sinh': return mul(fn('cosh', a), da);
+      case 'cosh': return mul(fn('sinh', a), da);
+      case 'tanh': return over(sq(fn('cosh', a)));
+      case 'exp': return mul(n, da);
+      case 'ln': case 'log': return over(a);
+      case 'sqrt': return over(mul(num(2), n));
+      case 'abs': return mul(fn('sign', a), da);
+      default: return num(0); // sign
+    }
+  }
+
+  /** Print a tree as text that parse() reads back to the same function. */
+  function print(n) {
+    const prec = (m) => (m.k === 'neg' || (isNum(m) && m.v < 0) ? 1.5 : { '+': 1, '-': 1, '*': 2, '/': 2, '^': 4 }[m.k] || 5);
+    const at = (m, min) => (prec(m) >= min ? print(m) : `(${print(m)})`);
+    switch (n.k) {
+      case 'num': return String(+n.v.toPrecision(12));
+      case 'x': case 'y': return n.k;
+      case 'const': case 'param': return n.name;
+      case 'fn': return `${n.name}(${print(n.a)})`;
+      case 'neg': return '-' + at(n.a, 2);
+      case '+': case '-': return `${at(n.a, 1)} ${n.k} ${at(n.b, 2)}`;
+      case '/': return `${at(n.a, 2)}/${at(n.b, 3)}`;
+      case '^': return `${at(n.a, 5)}^${at(n.b, 5)}`;
+      default: {
+        const r = at(n.b, isNum(n.a) ? 2 : 3);
+        return at(n.a, isNum(n.a) ? 0 : 2) + (isNum(n.a) && /^[a-df-z(]/i.test(r) ? '' : '*') + r;
+      }
+    }
+  }
+
+  /** Compile text to { f(x, y, p), params }. */
+  function compile(src) {
+    const tree = parse(src);
+    return { f: toFunction(tree), params: paramsOf(tree) };
+  }
+
+  /**
+   * Build a planar system from { mode, f, g } or { mode, h }:
+   *   general      x' = f,       y' = g
+   *   hamiltonian  x' = dH/dy,   y' = -dH/dx
+   *   gradient     x' = -dV/dx,  y' = -dV/dy
+   * `params` is read live, so slider changes need no rebuild.
+   */
+  function buildSystem(spec, params) {
+    let F, G, pot = null;
+    if (spec.mode === 'hamiltonian' || spec.mode === 'gradient') {
+      const h = parse(spec.h), hx = diff(h, 'x'), hy = diff(h, 'y');
+      [F, G] = spec.mode === 'hamiltonian' ? [hy, neg(hx)] : [neg(hx), neg(hy)];
+      pot = toFunction(h);
+    } else { F = parse(spec.f); G = parse(spec.g); }
+    const bind = (fun) => (x, y) => fun(x, y, params);
+    return {
+      f: bind(toFunction(F)), g: bind(toFunction(G)), pot: pot && bind(pot),
+      text: [print(F), print(G)],
+      partials: [diff(F, 'x'), diff(F, 'y'), diff(G, 'x'), diff(G, 'y')].map((d) => bind(toFunction(d))),
+    };
+  }
+  const makeSystem = (f, g, params) => buildSystem({ mode: 'general', f, g }, params);
+
+  /**
+   * Does the field have zero divergence (Hamiltonian) or zero curl (gradient)?
+   * Compares exact derivatives at scattered points of the view.
+   */
+  function structure(sys, view) {
+    let n = 0, hamiltonian = true, gradient = true;
+    for (let i = 1; i <= 60; i++) {
+      const x = view.x0 + ((i * 0.6180339887) % 1) * (view.x1 - view.x0), y = view.y0 + ((i * 0.7548776662) % 1) * (view.y1 - view.y0);
+      const [a, b, c, d] = sys.partials.map((q) => q(x, y));
+      if (!isFinite(a + b + c + d)) continue;
+      const tol = 1e-9 * (Math.abs(a) + Math.abs(b) + Math.abs(c) + Math.abs(d));
+      n++;
+      if (Math.abs(a + d) > tol) hamiltonian = false;
+      if (Math.abs(b - c) > tol) gradient = false;
+    }
+    return { hamiltonian: n >= 10 && hamiltonian, gradient: n >= 10 && gradient };
   }
 
   // ------------------------------------------------------------ integrator
@@ -250,7 +435,9 @@
       if (found.some((e) => Math.hypot((e.x - x) / W, (e.y - y) / H) < 1e-4)) continue;
       if (Math.abs(x) < 1e-9 * W) x = 0;
       if (Math.abs(y) < 1e-9 * H) y = 0;
-      found.push({ x, y, J, ...classify(J) });
+      const E = sys.partials ? sys.partials.map((d) => d(x, y)) : J; // exact when available
+      const best = E.every(isFinite) ? E.map((d) => (Math.abs(d) < 1e-12 * size ? 0 : d)) : J;
+      found.push({ x, y, J: best, ...classify(best) });
     }
     // Many degenerate hits mean Newton landed all along a curve of equilibria.
     if (found.filter((e) => e.type === 'degenerate').length >= 8) return { points: [], continuum: true };
@@ -276,6 +463,18 @@
   }
 
   // ------------------------------------------------------------- nullclines
+
+  /**
+   * Evenly populated contour levels of a potential: quantiles of its values in
+   * the view, so steep walls do not swallow all the lines.
+   */
+  function levels(fn, view, count) {
+    const v = [], n = 50;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) v.push(fn(view.x0 + i / n * (view.x1 - view.x0), view.y0 + j / n * (view.y1 - view.y0)));
+    const s = v.filter(isFinite).sort((a, b) => a - b), out = [];
+    for (let k = 0; k < count; k++) out.push(s[Math.floor((k + 0.5) / count * s.length)]);
+    return [...new Set(out.filter((q) => q !== undefined))];
+  }
 
   /** Zero set of fn by marching squares. Returns [x1, y1, x2, y2, ...] segments. */
   function zeroContour(fn, view, n) {
@@ -314,5 +513,5 @@
     return segs;
   }
 
-  return { compile, makeSystem, integrate, findEquilibria, classify, separatrices, zeroContour, ParseError };
+  return { parse, print, diff, compile, buildSystem, makeSystem, structure, levels, integrate, findEquilibria, classify, separatrices, zeroContour, ParseError };
 });

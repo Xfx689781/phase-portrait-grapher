@@ -12,6 +12,7 @@
   --ncx: #f47230;
   --ncy: #00b894;
   --sep: #6a4ce2;
+  --level: #f2a600;
   --bad: #b42526;
   --math: "STIX Two Text", "Cambria Math", Cambria, "Times New Roman", serif;
 }
@@ -29,6 +30,7 @@
     --ncx: #e76624;
     --ncy: #00a888;
     --sep: #9887ef;
+    --level: #d28e05;
     --bad: #ff8f8a;
   }
 }
@@ -40,7 +42,7 @@ body {
   color: var(--ink); background: var(--surface);
 }
 .panel { background: var(--panel); padding: 18px 20px 28px; overflow-y: auto; }
-header { display: flex; justify-content: space-between; align-items: baseline; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 h1 { font-size: 17px; font-weight: 600; margin: 0; }
 h2 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
 .panel section { margin-top: 22px; }
@@ -56,6 +58,8 @@ h2 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
   border-radius: 0; background: none; padding: 4px 2px;
 }
 .eq input[aria-invalid="true"] { border-color: var(--bad); }
+#derived { font: italic 17px/1.6 var(--math); white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+#kind { margin-top: 8px; }
 .error { color: var(--bad); margin: 2px 0 4px; font-size: 13px; }
 .error:empty, .note:empty { display: none; }
 .note { color: var(--ink-2); margin: 0 0 6px; font-size: 13px; }
@@ -63,14 +67,16 @@ h2 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
 input, select, button { font: inherit; color: inherit; }
 input[type="number"], select { background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: 4px 6px; min-width: 0; }
 input[type="number"] { font-variant-numeric: tabular-nums; }
-select { width: 100%; margin-top: 12px; }
+select { width: 100%; }
+#lang { width: auto; flex: none; }
+#mode { margin: 8px 0; }
 button { background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: 4px 12px; cursor: pointer; }
 button:hover { border-color: var(--ink-2); }
-button.plain { background: none; border-color: transparent; color: var(--ink-2); padding: 2px 6px; }
 :focus-visible { outline: 2px solid var(--traj); outline-offset: 2px; }
 input[type="range"], input[type="checkbox"] { accent-color: var(--traj); }
 
 .row { display: flex; gap: 8px; align-items: center; }
+.row > button { flex: 0 1 auto; }
 .row + .row { margin-top: 8px; }
 .row input { flex: 1; width: 0; }
 .paren { font-size: 20px; }
@@ -82,6 +88,7 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--traj); }
 .layers label { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
 .key { width: 20px; height: 0; border-top: 2px solid; flex: none; }
 .key.field { border-color: var(--field); }
+.key.level { border-color: var(--level); border-top-width: 1.5px; }
 .key.ncx { border-color: var(--ncx); border-top-style: dashed; }
 .key.ncy { border-color: var(--ncy); border-top-style: dotted; border-top-width: 3px; }
 .key.sep { border-color: var(--sep); }

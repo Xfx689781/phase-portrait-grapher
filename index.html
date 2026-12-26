@@ -4,22 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Phase Portrait Grapher</title>
-<meta name="description" content="Interactive phase portraits for planar autonomous ODE systems.">
+<meta name="description" content="Interactive phase portraits for planar dynamical systems: nonlinear, Hamiltonian and gradient. Six languages.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <aside class="panel">
   <header>
     <h1 data-i18n="title"></h1>
-    <button id="lang" class="plain" type="button"></button>
+    <select id="lang" aria-label="Language / 语言"></select>
   </header>
 
   <section class="system">
+    <select id="preset" data-i18n-label="preset"></select>
+    <select id="mode" data-i18n-label="mode"></select>
+    <div id="general-box">
     <label class="eq"><span class="lhs">x&#8202;′ =</span><input id="f" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
     <p class="error" id="f-err" role="alert"></p>
     <label class="eq"><span class="lhs">y&#8202;′ =</span><input id="g" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
     <p class="error" id="g-err" role="alert"></p>
-    <select id="preset" data-i18n-label="preset"></select>
+    </div>
+    <div id="pot-box" hidden>
+      <label class="eq"><span class="lhs"><span id="h-name">H</span> =</span><input id="h" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+      <p class="error" id="h-err" role="alert"></p>
+      <p id="derived"></p>
+    </div>
+    <p class="note" id="kind"></p>
   </section>
 
   <section id="params-box"><h2 data-i18n="params"></h2><div id="params"></div></section>
@@ -28,6 +37,7 @@
     <h2 data-i18n="layers"></h2>
     <div class="layers">
       <label><input type="checkbox" data-layer="field"><i class="key field"></i><span data-i18n="field"></span></label>
+      <label id="levels-row"><input type="checkbox" data-layer="levels"><i class="key level"></i><span><span data-i18n="levels"></span> <span class="var" id="levels-name">H</span></span></label>
       <label><input type="checkbox" data-layer="nullclines"><i class="key ncx"></i><i class="key ncy"></i><span data-i18n="nullclines"></span></label>
       <label><input type="checkbox" data-layer="separatrices"><i class="key sep"></i><span data-i18n="separatrices"></span></label>
       <label><input type="checkbox" data-layer="equilibria"><i class="key eqp"></i><span data-i18n="equilibria"></span></label>
@@ -74,6 +84,7 @@
 </main>
 
 <script src="src/core.js"></script>
+<script src="src/i18n.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

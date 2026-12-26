@@ -95,3 +95,51 @@ test('nullclines: circle is traced, a pole is not', () => {
   for (let i = 0; i < c.length; i += 2) near(Math.hypot(c[i], c[i + 1]), 2, 1e-3);
   assert.equal(C.zeroContour((x) => 1 / (x - 0.01), view).length, 0);
 });
+
+const EXPRS = ['x^3/3 - x*y^2', 'sin(2x)cos(y) - tan(x/3)', 'exp(-x^2 - y^2)', '(x^2+y-11)^2 + (x+y^2-7)^2', 'x^y + 2^x', '1/(1+x^2) - x/y',
+  'sqrt(1+x^2) + ln(1+y^2)', 'atan(x*y) + tanh(x-y)', 'asin(x/9) + acos(y/9)', 'sinh(x)cosh(y)', 'abs(x-1)y', '-(x - y)^3 - (-x)^2', 'a*x^n - e^(2e*x/9)', 'x - (y - (x - y))/(2/(x+4))'];
+
+test('derivatives agree with finite differences; printing round-trips', () => {
+  const p = { a: 1.3, n: 2.5 }, h = 1e-5;
+  for (const s of EXPRS) {
+    const tree = C.parse(s), f = C.compile(s).f, back = C.compile(C.print(tree)).f;
+    for (const [x, y] of [[0.7, 1.9], [2.3, 0.4]]) {
+      near(back(x, y, p), f(x, y, p), 1e-9);
+      for (const [v, num] of [['x', (f(x + h, y, p) - f(x - h, y, p)) / (2 * h)], ['y', (f(x, y + h, p) - f(x, y - h, p)) / (2 * h)]]) {
+        const d = C.compile(C.print(C.diff(tree, v))).f(x, y, p);
+        near(d, num, 1e-5 * (1 + Math.abs(num)));
+      }
+    }
+  }
+});
+
+test('Hamiltonian: derived equations, conservation, centers', () => {
+  const sys = C.buildSystem({ mode: 'hamiltonian', h: 'y^2/2 - w*cos(x)' }, { w: 1 });
+  assert.deepEqual(sys.text, ['y', '-w*sin(x)']);
+  const p = C.integrate(sys, 1, 0.5, 1, view, { tMax: 50 }), H0 = sys.pot(1, 0.5);
+  for (let i = 0; i < p.length; i += 2) near(sys.pot(p[i], p[i + 1]), H0, 1e-4);
+  assert.deepEqual(C.findEquilibria(sys, view).points.map((e) => e.type), ['saddle', 'center', 'saddle']);
+  assert.deepEqual(C.structure(sys, view), { hamiltonian: true, gradient: false });
+});
+
+test('gradient: V decreases, eigenvalues are real, minima are stable', () => {
+  const sys = C.buildSystem({ mode: 'gradient', h: '(x^2-1)^2/4 + y^2/2' }, {});
+  const p = C.integrate(sys, 0.2, 1.5, 1, view);
+  for (let i = 2; i < p.length; i += 2) assert.ok(sys.pot(p[i], p[i + 1]) <= sys.pot(p[i - 2], p[i - 1]) + 1e-9);
+  const { points } = C.findEquilibria(sys, view);
+  assert.deepEqual(points.map((e) => `${e.stability} ${e.type}`), ['stable node', 'unstable saddle', 'stable node']);
+  assert.ok(points.every((e) => e.eig.every((l) => l.im === 0)));
+  assert.equal(C.structure(sys, view).gradient, true);
+});
+
+test('gradient: Himmelblau has 4 minima, 4 saddles and 1 maximum', () => {
+  const sys = C.buildSystem({ mode: 'gradient', h: '(x^2+y-11)^2 + (x+y^2-7)^2' }, {});
+  const e = C.findEquilibria(sys, { x0: -6, x1: 6, y0: -6, y1: 6 }).points;
+  assert.equal(e.length, 9);
+  assert.equal(e.filter((q) => q.stability === 'stable').length, 4);
+  assert.equal(e.filter((q) => q.type === 'saddle').length, 4);
+});
+
+test('structure: a damped pendulum is neither Hamiltonian nor gradient', () => {
+  assert.deepEqual(C.structure(C.makeSystem('y', '-0.3y - sin(x)', {}), view), { hamiltonian: false, gradient: false });
+});
