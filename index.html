@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase Portrait Grapher</title>
+<meta name="description" content="Interactive phase portraits for planar autonomous ODE systems.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="panel">
+  <header>
+    <h1 data-i18n="title"></h1>
+    <button id="lang" class="plain" type="button"></button>
+  </header>
+
+  <section class="system">
+    <label class="eq"><span class="lhs">x&#8202;′ =</span><input id="f" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+    <p class="error" id="f-err" role="alert"></p>
+    <label class="eq"><span class="lhs">y&#8202;′ =</span><input id="g" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+    <p class="error" id="g-err" role="alert"></p>
+    <select id="preset" data-i18n-label="preset"></select>
+  </section>
+
+  <section id="params-box"><h2 data-i18n="params"></h2><div id="params"></div></section>
+
+  <section>
+    <h2 data-i18n="layers"></h2>
+    <div class="layers">
+      <label><input type="checkbox" data-layer="field"><i class="key field"></i><span data-i18n="field"></span></label>
+      <label><input type="checkbox" data-layer="nullclines"><i class="key ncx"></i><i class="key ncy"></i><span data-i18n="nullclines"></span></label>
+      <label><input type="checkbox" data-layer="separatrices"><i class="key sep"></i><span data-i18n="separatrices"></span></label>
+      <label><input type="checkbox" data-layer="equilibria"><i class="key eqp"></i><span data-i18n="equilibria"></span></label>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-i18n="eqTitle"></h2>
+    <p class="note" id="eq-note"></p>
+    <ul id="eq-list"></ul>
+  </section>
+
+  <section>
+    <h2 data-i18n="trajectories"></h2>
+    <form id="add" class="row">
+      <span class="paren">(</span><input id="ix" type="number" step="any" required data-i18n-label="ix"><span class="paren">,</span><input id="iy" type="number" step="any" required data-i18n-label="iy"><span class="paren">)</span>
+      <button type="submit" data-i18n="add"></button>
+    </form>
+    <div class="row">
+      <button id="undo" type="button" data-i18n="undo"></button>
+      <button id="clear" type="button" data-i18n="clear"></button>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-i18n="range"></h2>
+    <div class="row range"><input id="x0" type="number" step="any" data-i18n-label="xmin"><span class="var">≤ x ≤</span><input id="x1" type="number" step="any" data-i18n-label="xmax"></div>
+    <div class="row range"><input id="y0" type="number" step="any" data-i18n-label="ymin"><span class="var">≤ y ≤</span><input id="y1" type="number" step="any" data-i18n-label="ymax"></div>
+    <p class="error" id="range-err" role="alert"></p>
+    <div class="row"><button id="square" type="button" data-i18n="square"></button></div>
+  </section>
+
+  <section class="row">
+    <button id="png" type="button" data-i18n="png"></button>
+    <button id="link" type="button" data-i18n="link"></button>
+  </section>
+  <p class="note" id="status" role="status"></p>
+</aside>
+
+<main>
+  <canvas id="plot" role="img" data-i18n-label="plotLabel"></canvas>
+  <div id="tip" hidden></div>
+  <p id="hint" data-i18n="hint"></p>
+</main>
+
+<script src="src/core.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
